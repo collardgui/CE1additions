@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test d'additions Aléatoires (CE1) - Auto-Advance</title>
+    <style>
+        /* --- Styles CSS (inchangés) --- */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f9;
+        }
+        .quiz-container {
+            max-width: 650px; 
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        
+        /* Style du chronomètre et de la progression */
+        #timer-display {
+            font-size: 2em;
+            font-weight: bold;
+            text-align: center;
+            color: #d9534f;
+            background-color: #f9eaea;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 25px;
+            border: 1px solid #d9534f;
+        }
+        #progress-display {
+            text-align: center;
+            margin-bottom: 15px;
+            font-weight: bold;
+            color: #007bff;
+        }
+
+        /* Masque toutes les questions par défaut */
+        .question {
+            display: none; 
+            margin-bottom: 25px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-left: 5px solid #007bff;
+            border-radius: 5px;
+            background-color: #ffffff;
+        }
+        .question.active {
+            display: block; /* Affiche la question courante */
+        }
+        .question-title {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            color: #007bff;
+        }
+        .math-expression {
+            font-size: 1.5em; 
+            font-weight: bold;
+            color: #555;
+            margin: 10px 0 20px 0;
+            display: block;
+            text-align: center;
+        }
+        /* Mise en forme des options (cliquables) */
+        .options label {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            padding: 10px;
+            border: 1px solid #eee;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.1s;
+        }
+        .options label:hover {
+            background-color: #e9ecef;
+        }
+        .options input[type="radio"] {
+            opacity: 0; 
+            width: 0;
+            height: 0;
+            margin: 0;
+        }
+        .options label span.option-marker {
+            width: 20px;
+            font-weight: bold;
+            color: #007bff;
+            flex-shrink: 0; 
+        }
+        
+        /* Styles de la correction */
+        .correct { background-color: #d4edda !important; border-color: #c3e6cb !important; }
+        .incorrect { background-color: #f8d7da !important; border-color: #f5c6cb !important; }
+        
+        /* Styles des boutons */
+        .navigation-section {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .nav-button {
+            padding: 10px 20px;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1.1em;
+            transition: background-color 0.3s;
+            margin: 0 5px; /* Ajoute un peu d'espace entre les boutons */
+        }
+        .nav-button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        /* Style spécifique pour les boutons de soumission et recommencer */
+        #submit-button { background-color: #28a745; }
+        #restart-button { background-color: #007bff; }
+        
+        #results {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+            padding: 15px;
+            border-radius: 5px;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <h1>🔢 Test d'additions Aléatoires (CE1)</h1>
+    <p style="text-align: center;">10 nouvelles additions simples à chaque fois. Cliquez sur la réponse pour avancer !</p>
+
+    <div id="timer-display">5:00</div>
+    <div id="progress-display"></div>
+
+    <form id="addition-quiz">
+
+        <div id="questions-container"></div>
+
+        <div class="navigation-section">
+            <button type="submit" class="nav-button" id="submit-button" style="display:none;">Afficher la correction</button>
+            
+            <button type="button" class="nav-button" id="restart-button" style="display:none;">🔁 Recommencer</button>
+            
+            <div id="results"></div>
+        </div>
+
+    </form>
+</div>
+
+<script>
+    /* --- Logique JavaScript pour la Génération Aléatoire, l'Auto-Advance et le Minuteur --- */
+
+    // Constantes pour le quiz
+    const TOTAL_QUESTIONS = 10;
+    const QUIZ_DURATION = 300; // 5 minutes en secondes
+
+    const quizForm = document.getElementById('addition-quiz');
+    const resultsDiv = document.getElementById('results');
+    const timerDisplay = document.getElementById('timer-display');
+    const progressDisplay = document.getElementById('progress-display');
+    const submitButton = document.getElementById('submit-button');
+    const restartButton = document.getElementById('restart-button'); // Nouveau bouton
+    const questionsContainer = document.getElementById('questions-container');
+
+    let quizData = []; 
+    let currentQuestionIndex = 0;
+    let timeLeft = QUIZ_DURATION;
+    let timerInterval;
+    let quizSubmitted = false;
+    
+    // --- UTILS ---
+
+    // Fonction pour mélanger un tableau (algorithme de Fisher-Yates)
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // --- LOGIQUE DE GÉNÉRATION DES QUESTIONS ALÉATOIRES ---
+
+    function generateSimpleAdditionQuestion(qNumber) {
+        // Génère deux nombres entre 1 et 9
+        const num1 = Math.floor(Math.random() * 9) + 1;
+        const num2 = Math.floor(Math.random() * 9) + 1;
+        const correctAnswer = num1 + num2;
+        const questionText = `${num1} + ${num2} = ?`;
+
+        // Génère 3 réponses incorrectes (distracteurs)
+        let incorrects = new Set();
+        while (incorrects.size < 3) {
+            let distractor;
+            // Essaye des nombres proches pour des distracteurs plausibles
+            if (incorrects.size === 0) {
+                distractor = correctAnswer + (Math.random() > 0.5 ? 1 : -1);
+            } else if (incorrects.size === 1) {
+                distractor = correctAnswer + (Math.random() > 0.5 ? 2 : -2);
+            } else {
+                distractor = Math.floor(Math.random() * 18) + 1;
+            }
+
+            // Vérifie qu'il est valide
+            if (distractor > 0 && distractor !== correctAnswer && distractor < 20 && !incorrects.has(distractor)) {
+                incorrects.add(distractor);
+            }
+        }
+
+        let options = [correctAnswer, ...Array.from(incorrects)];
+        options = shuffleArray(options); // Mélange les options
+        
+        // Détermine la position (A, B, C, D) de la bonne réponse après mélange
+        const correctPositionIndex = options.indexOf(correctAnswer);
+        const correctPosition = ['A', 'B', 'C', 'D'][correctPositionIndex];
+
+        return {
+            questionName: `q${qNumber}`,
+            questionText: questionText,
+            options: options,
+            correctPosition: correctPosition,
+            correctAnswer: correctAnswer 
+        };
+    }
+    
+    // Génère toutes les questions pour le test
+    function initializeQuizData() {
+        for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+            quizData.push(generateSimpleAdditionQuestion(i));
+        }
+    }
+
+    // Crée le HTML pour toutes les questions et les insère
+    function renderQuizStructure() {
+        let htmlContent = '';
+        quizData.forEach((data, index) => {
+            let optionsHtml = '';
+            const optionMarkers = ['A', 'B', 'C', 'D'];
+            
+            data.options.forEach((optionValue, optionIndex) => {
+                const optionMarker = optionMarkers[optionIndex];
+                optionsHtml += `
+                    <label>
+                        <input type="radio" name="${data.questionName}" value="${optionMarker}">
+                        <span class="option-marker">${optionMarker}.</span>
+                        <span class="option-text">${optionValue}</span>
+                    </label>
+                `;
+            });
+
+            htmlContent += `
+                <div class="question" id="${data.questionName}-container">
+                    <div class="question-title">Question ${index + 1} / ${TOTAL_QUESTIONS}</div>
+                    <span class="math-expression">${data.questionText}</span>
+                    <div class="options">${optionsHtml}</div>
+                </div>
+            `;
+        });
+        questionsContainer.innerHTML = htmlContent;
+
+        // Attache les écouteurs d'événements après le rendu
+        questionsContainer.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.addEventListener('change', goToNextQuestion);
+        });
+    }
+
+    // --- LOGIQUE DE NAVIGATION ET D'AVANCEMENT ---
+
+    // Affiche la question courante
+    function showQuestion(index) {
+        const questionContainers = document.querySelectorAll('.question');
+        questionContainers.forEach((container, i) => {
+            container.classList.remove('active');
+            if (i === index) {
+                container.classList.add('active');
+            }
+        });
+
+        progressDisplay.textContent = `Progression : ${index + 1} / ${TOTAL_QUESTIONS}`;
+
+        if (index === TOTAL_QUESTIONS - 1) {
+             submitButton.style.display = 'inline-block';
+        } else {
+             submitButton.style.display = 'none';
+        }
+    }
+
+    // Fonction d'avancement automatique
+    function goToNextQuestion() {
+        // Désactive les options de la question actuelle
+        const currentQuestionContainer = document.getElementById(quizData[currentQuestionIndex].questionName + '-container');
+        currentQuestionContainer.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.disabled = true;
+        });
+
+        if (currentQuestionIndex < TOTAL_QUESTIONS - 1) {
+            currentQuestionIndex++;
+            showQuestion(currentQuestionIndex);
+        } else {
+            // Dernière question répondue, soumettre
+            setTimeout(() => {
+                submitQuiz(new Event('submit'));
+            }, 500); 
+        }
+    }
+
+    // --- LOGIQUE DU CHRONOMÈTRE ET DE LA CORRECTION ---
+
+    function updateTimerDisplay() {
+        const minutes = Math.floor(timeLeft / 60);
+        const seconds = timeLeft % 60;
+        timerDisplay.textContent = `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
+        
+        if (timeLeft <= 30) {
+            timerDisplay.style.color = '#ffc107';
+            timerDisplay.style.borderColor = '#ffc107';
+        }
+        if (timeLeft <= 10) {
+            timerDisplay.style.color = '#dc3545';
+            timerDisplay.style.borderColor = '#dc3545';
+        }
+    }
+
+    function startTimer() {
+        timerInterval = setInterval(() => {
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                if (!quizSubmitted) {
+                    alert("Temps écoulé ! Vos réponses sont enregistrées.");
+                    submitQuiz(new Event('submit'));
+                }
+            } else {
+                timeLeft--;
+                updateTimerDisplay();
+            }
+        }, 1000);
+    }
+
+    function submitQuiz(event) {
+        event.preventDefault(); 
+        
+        if (quizSubmitted) return;
+        quizSubmitted = true;
+
+        clearInterval(timerInterval);
+        submitButton.style.display = 'none';
+        
+        // Affiche le bouton recommencer
+        restartButton.style.display = 'inline-block';
+
+        let score = 0;
+        
+        // Afficher toutes les questions pour la correction finale
+        document.querySelectorAll('.question').forEach(container => container.classList.add('active'));
+        progressDisplay.textContent = "Correction des réponses :";
+
+        quizData.forEach((data) => {
+            const questionContainer = document.getElementById(data.questionName + '-container');
+            const correctAnswerPosition = data.correctPosition; 
+
+            if (questionContainer) {
+                const labels = questionContainer.querySelectorAll('label');
+                labels.forEach(label => {
+                    const radio = label.querySelector(`input[name="${data.questionName}"]`);
+                    
+                    // Marque la bonne réponse en vert
+                    if (radio.value === correctAnswerPosition) {
+                        label.classList.add('correct');
+                    }
+
+                    // Marque la mauvaise réponse de l'utilisateur en rouge
+                    if (radio.checked && radio.value !== correctAnswerPosition) {
+                        label.classList.add('incorrect');
+                    }
+                    
+                    // Compte les points
+                    if (radio.checked && radio.value === correctAnswerPosition) {
+                        score++;
+                    }
+
+                    // Désactive toutes les options
+                    radio.disabled = true;
+                });
+            }
+        });
+
+        // Affichage des résultats
+        resultsDiv.innerHTML = `
+            <p>Score final : <strong>${score} / ${TOTAL_QUESTIONS}</strong></p>
+            <p>Temps écoulé : <strong>${QUIZ_DURATION - timeLeft} secondes</strong>.</p>
+        `;
+
+        if (score === TOTAL_QUESTIONS) {
+            resultsDiv.style.backgroundColor = '#d4edda';
+            resultsDiv.style.color = '#155724';
+        } else {
+            resultsDiv.style.backgroundColor = '#fff3cd';
+            resultsDiv.style.color = '#856404';
+        }
+    }
+
+    // Événement de soumission
+    quizForm.addEventListener('submit', submitQuiz);
+    
+    // NOUVEAU : Événement pour le bouton Recommencer
+    restartButton.addEventListener('click', () => {
+        window.location.reload(); // Recharge la page pour générer un nouveau test
+    });
+
+    // Initialisation
+    document.addEventListener('DOMContentLoaded', () => {
+        initializeQuizData(); // Génère les questions
+        renderQuizStructure(); // Affiche la structure HTML
+        showQuestion(currentQuestionIndex); // Affiche la première question
+        updateTimerDisplay();
+        startTimer();
+    });
+</script>
+
+</body>
+</html>
