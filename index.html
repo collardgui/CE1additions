@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Test d'additions Aléatoires (CE1) - Auto-Advance</title>
     <style>
-        /* --- Styles CSS (inchangés) --- */
+        /* --- Styles CSS --- */
         body {
             font-family: Arial, sans-serif;
             margin: 20px;
@@ -117,7 +117,7 @@
             cursor: pointer;
             font-size: 1.1em;
             transition: background-color 0.3s;
-            margin: 0 5px; /* Ajoute un peu d'espace entre les boutons */
+            margin: 0 5px; 
         }
         .nav-button:disabled {
             background-color: #6c757d;
@@ -173,7 +173,7 @@
     const timerDisplay = document.getElementById('timer-display');
     const progressDisplay = document.getElementById('progress-display');
     const submitButton = document.getElementById('submit-button');
-    const restartButton = document.getElementById('restart-button'); // Nouveau bouton
+    const restartButton = document.getElementById('restart-button');
     const questionsContainer = document.getElementById('questions-container');
 
     let quizData = []; 
@@ -301,11 +301,8 @@
 
     // Fonction d'avancement automatique
     function goToNextQuestion() {
-        // Désactive les options de la question actuelle
-        const currentQuestionContainer = document.getElementById(quizData[currentQuestionIndex].questionName + '-container');
-        currentQuestionContainer.querySelectorAll('input[type="radio"]').forEach(radio => {
-            radio.disabled = true;
-        });
+        // Le correctif du bug de score est ici : on ne désactive rien
+        // La désactivation se fera dans submitQuiz, après le comptage du score.
 
         if (currentQuestionIndex < TOTAL_QUESTIONS - 1) {
             currentQuestionIndex++;
@@ -364,10 +361,11 @@
 
         let score = 0;
         
-        // Afficher toutes les questions pour la correction finale
+        // Affiche toutes les questions
         document.querySelectorAll('.question').forEach(container => container.classList.add('active'));
         progressDisplay.textContent = "Correction des réponses :";
 
+        // Boucle de correction et de comptage du score
         quizData.forEach((data) => {
             const questionContainer = document.getElementById(data.questionName + '-container');
             const correctAnswerPosition = data.correctPosition; 
@@ -389,10 +387,10 @@
                     
                     // Compte les points
                     if (radio.checked && radio.value === correctAnswerPosition) {
-                        score++;
+                        score++; // Score incrémenté ici
                     }
 
-                    // Désactive toutes les options
+                    // Désactive toutes les options (après le comptage)
                     radio.disabled = true;
                 });
             }
@@ -416,16 +414,16 @@
     // Événement de soumission
     quizForm.addEventListener('submit', submitQuiz);
     
-    // NOUVEAU : Événement pour le bouton Recommencer
+    // Événement pour le bouton Recommencer
     restartButton.addEventListener('click', () => {
-        window.location.reload(); // Recharge la page pour générer un nouveau test
+        window.location.reload(); 
     });
 
-    // Initialisation
+    // Initialisation du quiz au chargement de la page
     document.addEventListener('DOMContentLoaded', () => {
-        initializeQuizData(); // Génère les questions
-        renderQuizStructure(); // Affiche la structure HTML
-        showQuestion(currentQuestionIndex); // Affiche la première question
+        initializeQuizData(); 
+        renderQuizStructure();
+        showQuestion(currentQuestionIndex); 
         updateTimerDisplay();
         startTimer();
     });
